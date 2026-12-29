@@ -50,6 +50,18 @@ for ad, err := range adapter.Scan(ctx, battery) {
 `Subscribe` returns a `Subscription`, whose `Next` method returns each notification or indication in
 order. Values received before a disconnect can still be read after it.
 
+## Tools
+
+```sh
+go install samuelks.com/ble/cmd/...@latest
+```
+
+- `lsble` lists nearby devices, nearest first. `-name` and `-service` filter, `-json` prints everything
+  the devices advertise, and `-t` sets how long to scan.
+- `blegatt DEVICE` connects to a device, by an ID from `lsble` or part of its name, and lists its services
+  and characteristics. `-values` also reads them, `-read UUID` prints one value, and `-subscribe UUID`
+  prints values as the device sends them.
+
 ## Timeouts and pairing
 
 Every method that waits takes a context, and the library adds no timeouts of its own. Opening the
@@ -69,13 +81,21 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
   return the notification's value, and the subscription doesn't get it. CoreBluetooth doesn't tell the two
   apart.
 
+## Tested with
+
+| System | Peripheral | What was tested |
+| --- | --- | --- |
+| macOS 27.3, arm64 | Flipper Zero, paired | Scanning, reconnecting, discovery, reads, subscribing, and a two-way stream over writes without response and indications |
+
 ## Development
 
 `scripts/check.sh` formats, tests, lints, and builds for every target.
 
-The hardware test needs a device with the standard battery service, and only reads from and subscribes to
-it. It is skipped unless `BLE_TEST_DEVICE` has part of the device's name:
+The hardware tests need a device, chosen by part of its name. They read and subscribe, but don't write:
 
 ```sh
-BLE_TEST_DEVICE="My device" go test -run Hardware -v .
+BLE_TEST_DEVICE="My device" go test -count=1 -tags blehw -run Hardware -v .
 ```
+
+They read the battery level unless `BLE_TEST_READ=SERVICE/CHARACTERISTIC` names something else.
+`BLE_TEST_NOTIFY`, in the same form, adds a test with a characteristic that sends values by itself.
