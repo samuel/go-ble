@@ -12,8 +12,16 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// disconnectTimeout bounds waiting for CoreBluetooth to confirm a disconnect.
-const disconnectTimeout = 5 * time.Second
+const (
+	// disconnectTimeout and cancelTimeout bound waiting for CoreBluetooth to report the end of a
+	// connection or of an attempt.
+	disconnectTimeout = 5 * time.Second
+	cancelTimeout     = time.Second
+	// settleTime is how long a peripheral isn't used after that. CoreBluetooth reports the end up to
+	// about 30 ms before the system is done. An attempt started in between can get only the slow
+	// background scan, which can take over 30 s, or never be reported on if it is canceled.
+	settleTime = 100 * time.Millisecond
+)
 
 // CBManagerState and CBManagerAuthorization values.
 const (
@@ -359,16 +367,26 @@ func (l *link) ended(err error) {
 
 // disconnect ends the link, waits for CoreBluetooth to confirm, and releases its objects.
 func (l *link) disconnect() {
+	canceled := false
+	limit := cancelTimeout
 	l.c.q.do(func() {
-		if !l.isGone {
-			send(l.c.manager, "cancelPeripheralConnection:", l.p)
+		if l.isGone {
+			return
 		}
+		canceled = true
+		if l.isUp {
+			limit = disconnectTimeout
+		}
+		send(l.c.manager, "cancelPeripheralConnection:", l.p)
 	})
-	timeout := time.NewTimer(disconnectTimeout)
-	defer timeout.Stop()
-	select {
-	case <-l.gone:
-	case <-timeout.C:
+	if canceled {
+		timeout := time.NewTimer(limit)
+		defer timeout.Stop()
+		select {
+		case <-l.gone:
+		case <-timeout.C:
+		}
+		time.Sleep(settleTime)
 	}
 	l.c.q.do(func() {
 		l.ended(os.ErrClosed)

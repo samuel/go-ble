@@ -77,6 +77,8 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
   `Info.plist`. macOS aborts the process if it doesn't, and the program can't handle that.
 - Devices are identified by a UUID that macOS makes up for each one. It isn't valid on other computers.
 - `MaxWriteWithoutResponse` can be 20 just after connecting, and grow within seconds.
+- Connecting usually takes 1 to 5 seconds, but can take much longer if the device advertises rarely. macOS
+  looks for it often only for the first 6 seconds of an attempt.
 - If a read is waiting when the device sends a notification for the same characteristic, the read can
   return the notification's value, and the subscription doesn't get it. CoreBluetooth doesn't tell the two
   apart.
@@ -86,6 +88,7 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
 | System | Peripheral | What was tested |
 | --- | --- | --- |
 | macOS 27.3, arm64 | Flipper Zero, paired | Scanning, reconnecting, discovery, reads, subscribing, and a two-way stream over writes without response and indications |
+| macOS 27.3, arm64 | Nix Spectro L, not paired | Scanning, reconnecting, discovery, reads, and subscribing, without receiving a notification |
 
 ## Development
 
