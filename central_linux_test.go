@@ -181,6 +181,21 @@ func TestBluezNotifyDuringRead(t *testing.T) {
 	f.waitFor("StopNotify", 1) // Otherwise BlueZ refuses the next subscription.
 }
 
+// BlueZ ends a request with an error from the device before it announces a disconnect.
+func TestBluezDisconnectDuringRequest(t *testing.T) {
+	f := newFakeBluez(t)
+	ctx, _, ch := connectFake(t, f)
+	f.on("ReadValue", func(dbus.ObjectPath, []any) ([]any, error) {
+		time.AfterFunc(50*time.Millisecond, func() { f.set(fakeDevicePath, deviceIface, "Connected", false) })
+		return nil, errors.New("org.bluez.Error.Failed: Operation failed with ATT error: 0x0e")
+	})
+	_, err := ch.Read(ctx)
+	wantErr(t, err, ErrDisconnected)
+	if errors.Is(err, ATTUnlikelyError) {
+		t.Errorf("error = %v", err)
+	}
+}
+
 func TestBluezCanceledRequests(t *testing.T) {
 	f := newFakeBluez(t)
 	ctx, _, ch := connectFake(t, f)

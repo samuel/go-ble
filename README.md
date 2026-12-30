@@ -93,6 +93,8 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
   BlueZ 5.82 was tested. Before 5.62 it doesn't provide the packet size, so `MaxWriteWithoutResponse` stays 20.
 - `Open` returns `ErrPoweredOff` if Bluetooth is off or blocked. `rfkill unblock bluetooth` and
   `bluetoothctl power on` turn it on.
+- When Bluetooth is turned off, connections end with `ErrDisconnected` and scans with `ErrPoweredOff`. The
+  same `Adapter` works again after Bluetooth is turned on.
 - To pair with a device that shows a code, set `Config.Passkey` to a function that asks the user for it.
   While the adapter is open, it handles every pairing on the computer. Without it, the desktop asks the user.
   If there is no desktop, such as over SSH, the device usually disconnects when it isn't paired yet.

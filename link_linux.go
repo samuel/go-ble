@@ -15,6 +15,10 @@ import (
 // minWrite is the longest value that fits in the smallest packet.
 const minWrite = 20
 
+// disconnectDelay is how long to wait for BlueZ to announce a disconnect after a request fails. It took 0.1
+// seconds in testing.
+const disconnectDelay = 500 * time.Millisecond
+
 // bluezLink is the connBackend for Linux.
 type bluezLink struct {
 	b    *bluez
@@ -107,6 +111,9 @@ func (l *bluezLink) do(ctx context.Context, start func() *dbus.Call, finish func
 	}()
 	select {
 	case err := <-result:
+		if err == ATTUnlikelyError {
+			return l.unlikelyError(ctx)
+		}
 		return err
 	case <-ctx.Done():
 		close(abandoned)
@@ -115,6 +122,18 @@ func (l *bluezLink) do(ctx context.Context, start func() *dbus.Call, finish func
 		close(abandoned)
 		return l.Err()
 	}
+}
+
+// unlikelyError returns the reason for an ATTUnlikelyError. BlueZ also reports it for requests that a
+// disconnect ended, before it announces the disconnect.
+func (l *bluezLink) unlikelyError(ctx context.Context) error {
+	select {
+	case <-l.done:
+		return l.Err()
+	case <-time.After(disconnectDelay):
+	case <-ctx.Done():
+	}
+	return ATTUnlikelyError
 }
 
 // children returns the paths of the objects below parent with an interface, in the device's order, once
