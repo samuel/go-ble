@@ -84,4 +84,4 @@ jobs:
       - name: Test with BlueZ in a virtual machine
         env:
           SUITE: ${{ matrix.suite }}
-        run: scripts/qemu-test.sh -kvm on -- -v
+        run: scripts/qemu-test.sh -accel kvm -- -v
