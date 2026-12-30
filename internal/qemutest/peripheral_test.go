@@ -15,6 +15,7 @@ const (
 	advIface  = "org.bluez.LEAdvertisement1"
 	propIface = "org.freedesktop.DBus.Properties"
 
+	advPath    = dbus.ObjectPath("/advertisement")
 	deviceName = "qemu-ble"
 )
 
@@ -36,6 +37,7 @@ type (
 // peripheral is a device that BlueZ provides on one of its adapters.
 type peripheral struct {
 	bus     *dbus.Conn
+	adapter dbus.BusObject
 	objects map[dbus.ObjectPath]object
 	chars   map[ble.UUID]*characteristic
 }
@@ -93,7 +95,8 @@ func newPeripheral(bus *dbus.Conn, hci string) (*peripheral, error) {
 	const path = dbus.ObjectPath("/app")
 	const servicePath = path + "/service"
 	p := &peripheral{
-		bus: bus,
+		bus:     bus,
+		adapter: adapter(bus, hci),
 		objects: map[dbus.ObjectPath]object{servicePath: {"org.bluez.GattService1": {
 			"UUID": dbus.MakeVariant(service.String()), "Primary": dbus.MakeVariant(true),
 		}}},
@@ -129,7 +132,6 @@ func newPeripheral(bus *dbus.Conn, hci string) (*peripheral, error) {
 	if err := bus.Export(p, path, "org.freedesktop.DBus.ObjectManager"); err != nil {
 		return nil, err
 	}
-	const advPath = dbus.ObjectPath("/advertisement")
 	adv := &advertisement{props{
 		"Type":             dbus.MakeVariant("peripheral"),
 		"LocalName":        dbus.MakeVariant(deviceName),
@@ -141,12 +143,21 @@ func newPeripheral(bus *dbus.Conn, hci string) (*peripheral, error) {
 			return nil, err
 		}
 	}
-	a := adapter(bus, hci)
-	if err := a.Call("org.bluez.GattManager1.RegisterApplication", 0, path, props{}).Err; err != nil {
+	if err := p.adapter.Call("org.bluez.GattManager1.RegisterApplication", 0, path, props{}).Err; err != nil {
 		return nil, fmt.Errorf("register the service: %w", err)
 	}
-	if err := a.Call("org.bluez.LEAdvertisingManager1.RegisterAdvertisement", 0, advPath, props{}).Err; err != nil {
-		return nil, fmt.Errorf("advertise: %w", err)
+	return p, p.startAdvertising()
+}
+
+func (p *peripheral) startAdvertising() error {
+	return p.adapter.Call("org.bluez.LEAdvertisingManager1.RegisterAdvertisement", 0, advPath, props{}).Err
+}
+
+// advertiseAgain sends an advertisement now. The virtual controller sends one only when advertising or a scan
+// starts, and BlueZ ignores the one at the start of a scan if it isn't ready yet.
+func (p *peripheral) advertiseAgain() error {
+	if err := p.adapter.Call("org.bluez.LEAdvertisingManager1.UnregisterAdvertisement", 0, advPath).Err; err != nil {
+		return err
 	}
-	return p, nil
+	return p.startAdvertising()
 }

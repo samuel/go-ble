@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -30,31 +31,41 @@ func open(t *testing.T) (context.Context, *ble.Adapter) {
 	return ctx, a
 }
 
-// find scans for the peripheral. It repeats short scans, because the virtual controller sends an
-// advertisement only when a scan starts, and BlueZ can miss it. BlueZ also announces that an adapter is on
-// after it answers the request to turn it on.
+// find scans for the peripheral.
 func find(ctx context.Context, t *testing.T, a *ble.Adapter) ble.Advertisement {
 	t.Helper()
-	for ctx.Err() == nil {
-		short, cancel := context.WithTimeout(ctx, time.Second)
-		for ad, err := range a.Scan(short, service) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	var advertising sync.WaitGroup
+	defer advertising.Wait()
+	defer cancel()
+	advertising.Go(func() {
+		for {
+			select {
+			case <-time.After(200 * time.Millisecond):
+			case <-ctx.Done():
+				return
+			}
+			if err := dev.advertiseAgain(); err != nil {
+				t.Errorf("advertise: %v", err)
+				return
+			}
+		}
+	})
+	for {
+		for ad, err := range a.Scan(ctx, service) {
 			if errors.Is(err, ble.ErrPoweredOff) {
+				// BlueZ announces that an adapter is on after it answers the request to turn it on.
 				time.Sleep(50 * time.Millisecond)
 				break
 			}
-			if err != nil && short.Err() == nil {
-				cancel()
-				t.Fatal(err)
+			if err != nil {
+				t.Fatalf("find the device: %v", err)
 			}
 			if ad.LocalName == deviceName {
-				cancel()
 				return ad
 			}
 		}
-		cancel()
 	}
-	t.Fatal("the device wasn't found")
-	return ble.Advertisement{}
 }
 
 func connect(t *testing.T) (context.Context, *ble.Conn) {
