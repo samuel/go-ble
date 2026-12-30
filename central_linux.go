@@ -585,6 +585,9 @@ func (b *bluez) connectDevice(ctx context.Context, path dbus.ObjectPath) (*bluez
 	case <-ctx.Done():
 		err = ctx.Err()
 	}
+	if err == nil {
+		err = b.loadConnected(ctx, path)
+	}
 	b.mu.Lock()
 	connected := b.objects[path].bool(deviceIface, "Connected")
 	if err == nil && (l.err != nil || !connected) {
@@ -610,6 +613,27 @@ func (b *bluez) connectDevice(ctx context.Context, path dbus.ObjectPath) (*bluez
 		b.disconnect(path)
 	}
 	return nil, err
+}
+
+// loadConnected gets whether a device is connected if BlueZ hasn't announced that it is. BlueZ 5.82 doesn't
+// if it handles the connection before the kernel's event for it.
+func (b *bluez) loadConnected(ctx context.Context, path dbus.ObjectPath) error {
+	b.mu.Lock()
+	connected := b.objects[path].bool(deviceIface, "Connected")
+	b.mu.Unlock()
+	if connected {
+		return nil
+	}
+	var v dbus.Variant
+	if err := b.call(ctx, path, propsIface+".Get", deviceIface, "Connected").Store(&v); err != nil {
+		return err
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if o := b.objects[path]; o[deviceIface] != nil {
+		o[deviceIface]["Connected"] = v
+	}
+	return nil
 }
 
 func (b *bluez) disconnect(path dbus.ObjectPath) {

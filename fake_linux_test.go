@@ -76,11 +76,17 @@ func newFakeBluez(t *testing.T) *fakeBluez {
 			return nil, nil
 		},
 		// BlueZ doesn't include the packet size in what it sends without being asked.
-		"Get": func(_ dbus.ObjectPath, body []any) ([]any, error) {
-			if !slices.Equal(body, []any{charIface, "MTU"}) {
+		"Get": func(path dbus.ObjectPath, body []any) ([]any, error) {
+			if slices.Equal(body, []any{charIface, "MTU"}) {
+				return []any{dbus.MakeVariant(uint16(103))}, nil
+			}
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			v, ok := f.objects[path][body[0].(string)][body[1].(string)]
+			if !ok {
 				return nil, fmt.Errorf("org.freedesktop.DBus.Error.InvalidArgs: %v", body)
 			}
-			return []any{dbus.MakeVariant(uint16(103))}, nil
+			return []any{v}, nil
 		},
 		// BlueZ announces a value that is read.
 		"ReadValue": func(path dbus.ObjectPath, _ []any) ([]any, error) {

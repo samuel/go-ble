@@ -296,6 +296,31 @@ func TestBluezConnect(t *testing.T) {
 }
 
 // After bluetoothd ends, everything fails, and works again once it is back.
+// BlueZ doesn't always announce that a device is connected.
+func TestBluezConnectNotAnnounced(t *testing.T) {
+	f := newFakeBluez(t)
+	ctx, a := openFake(t, f, Config{})
+	f.on("Connect", func(path dbus.ObjectPath, _ []any) ([]any, error) {
+		f.update(path, deviceIface, props("Connected", true))
+		f.set(path, deviceIface, "ServicesResolved", true)
+		return nil, nil
+	})
+	c, err := a.Connect(ctx, fakeID)
+	check(t, err)
+	_, err = c.Characteristic(ctx, testService, testChar)
+	check(t, err)
+	f.set(fakeDevicePath, deviceIface, "Connected", false)
+	<-c.Done()
+	if !errors.Is(c.Err(), ErrDisconnected) {
+		t.Errorf("connection error = %v, want ErrDisconnected", c.Err())
+	}
+
+	// The device disconnected before the reply.
+	f.on("Connect", func(dbus.ObjectPath, []any) ([]any, error) { return nil, nil })
+	_, err = a.Connect(ctx, fakeID)
+	wantErr(t, err, ErrDisconnected)
+}
+
 func TestBluezRestart(t *testing.T) {
 	f := newFakeBluez(t)
 	ctx, a := openFake(t, f, Config{})
@@ -356,10 +381,15 @@ func TestBluezPasskey(t *testing.T) {
 
 	c, err = a.Connect(ctx, fakeID)
 	check(t, err)
-	go f.callAgent("RequestPasskey", fakeDevicePath)
+	answered := make(chan struct{})
+	go func() {
+		f.callAgent("RequestPasskey", fakeDevicePath)
+		close(answered)
+	}()
 	<-waiting
 	f.set(fakeDevicePath, deviceIface, "Connected", false)
 	<-c.Done()
+	<-answered
 	if !errors.Is(c.Err(), ErrPairingFailed) || !errors.Is(c.Err(), ErrDisconnected) {
 		t.Errorf("error after a failed pairing = %v", c.Err())
 	}
