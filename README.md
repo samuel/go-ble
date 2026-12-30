@@ -81,6 +81,8 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
   in testing. Scan for up to 30 seconds for a device that advertises every second or two.
 - Connecting usually takes 1 to 5 seconds, but can take much longer if the device advertises rarely. macOS
   looks for it often only for the first 6 seconds of an attempt.
+- When Bluetooth is turned off, connections end with `ErrDisconnected` and scans with `ErrPoweredOff`. The
+  same `Adapter` works again after Bluetooth is turned on.
 - If a read is waiting when the device sends a notification for the same characteristic, the read can
   return the notification's value, and the subscription doesn't get it. CoreBluetooth doesn't tell the two
   apart.
