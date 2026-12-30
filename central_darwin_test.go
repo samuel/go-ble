@@ -68,6 +68,7 @@ func TestConvertError(t *testing.T) {
 		{attErrorDomain, 5, ErrPairingFailed},
 		{attErrorDomain, 15, ATTInsufficientEncryption},
 		{cbErrorDomain, cbErrorPeripheralDisconnected, ErrDisconnected},
+		{cbErrorDomain, cbErrorEncryptionTimedOut, ErrDisconnected},
 		{cbErrorDomain, cbErrorPeerRemovedPairingInformation, ErrPairingFailed},
 	} {
 		if err := convertError(tt.domain, tt.code, "text"); !errors.Is(err, tt.want) {

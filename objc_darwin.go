@@ -274,9 +274,10 @@ func convertError(domain string, code int, text string) error {
 		return att
 	case cbErrorDomain:
 		switch code {
-		case cbErrorNotConnected, cbErrorConnectionTimeout, cbErrorPeripheralDisconnected:
+		case cbErrorNotConnected, cbErrorConnectionTimeout, cbErrorPeripheralDisconnected,
+			cbErrorEncryptionTimedOut: // The link was lost while restarting encryption. The keys are still good.
 			return fmt.Errorf("%w: %w", ErrDisconnected, err)
-		case cbErrorPeerRemovedPairingInformation, cbErrorEncryptionTimedOut:
+		case cbErrorPeerRemovedPairingInformation:
 			return fmt.Errorf("%w: %w", ErrPairingFailed, err)
 		}
 	}
