@@ -14,9 +14,6 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-// root is where the VM has the directory with BlueZ.
-const root = "/bluez"
-
 const busConfig = `<busconfig>
 <type>system</type>
 <listen>unix:path=/run/dbus/system_bus_socket</listen>
@@ -38,7 +35,7 @@ func TestMain(m *testing.M) {
 	if os.Getpid() == 1 || os.Getuid() != 0 {
 		fatal("start", "run this with scripts/qemu-test.sh")
 	}
-	if _, err := os.Stat(root + "/usr/libexec/bluetooth/bluetoothd"); err != nil {
+	if _, err := os.Stat("/usr/libexec/bluetooth/bluetoothd"); err != nil {
 		fatal("find BlueZ (run this with scripts/qemu-test.sh)", err)
 	}
 	stop := setUp()
@@ -58,22 +55,6 @@ func fatal(what string, err any) {
 
 // setUp starts BlueZ with two virtual controllers, and the peripheral on the second.
 func setUp() (stop func()) {
-	for _, d := range []string{"/dev", "/proc", "/sys"} {
-		if err := syscall.Mount(d, root+d, "", syscall.MS_BIND|syscall.MS_REC, ""); err != nil {
-			fatal("mount "+d, err)
-		}
-	}
-	for _, d := range []string{"/run", "/tmp", "/var/lib"} {
-		if err := syscall.Mount("tmpfs", root+d, "tmpfs", 0, ""); err != nil {
-			fatal("mount "+d, err)
-		}
-	}
-	if err := syscall.Chroot(root); err != nil {
-		fatal("chroot", err)
-	}
-	if err := os.Chdir("/"); err != nil {
-		fatal("chdir", err)
-	}
 	if err := os.Mkdir("/run/dbus", 0o755); err != nil {
 		fatal("mkdir", err)
 	}

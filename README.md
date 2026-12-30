@@ -125,7 +125,7 @@ needs no Bluetooth hardware. It runs on Linux and macOS, and needs QEMU for x86-
 [`qemu-test`](https://github.com/samuel/qemu-test):
 
 ```sh
-go install samuelks.com/qemu-test@v0.0.1
+go install samuelks.com/qemu-test@v0.1.0
 scripts/qemu-test.sh
 ```
 
