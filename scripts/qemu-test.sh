@@ -68,7 +68,8 @@ download() {
 
 [[ -d .qemu/root ]] || download
 
-flags=(-cwd none -share "$PWD/.qemu/root:/bluez")
+# On a Linux host, symbolic links work only in a read-only share.
+flags=(-cwd none -share "$PWD/.qemu/root:/bluez:ro")
 for m in "${modules[@]}"; do
 	flags+=(-module "$m")
 done
