@@ -90,7 +90,8 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
 ## Linux
 
 - BlueZ (`bluetoothd`) must be running, and the user must be allowed to use it over the D-Bus system bus.
-  BlueZ 5.82 was tested. Before 5.62 it doesn't provide the packet size, so `MaxWriteWithoutResponse` stays 20.
+  BlueZ 5.82 and 5.88 were tested. Before 5.62 it doesn't provide the packet size, so
+  `MaxWriteWithoutResponse` stays 20.
 - `Open` returns `ErrPoweredOff` if Bluetooth is off or blocked. `rfkill unblock bluetooth` and
   `bluetoothctl power on` turn it on.
 - When Bluetooth is turned off, connections end with `ErrDisconnected` and scans with `ErrPoweredOff`. The
@@ -115,6 +116,7 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
 | macOS 27.3, arm64 | Nix Spectro L, not paired | Scanning, reconnecting, discovery, reads, and subscribing, without receiving a notification |
 | Linux 7.3 arm64, BlueZ 5.82 | Flipper Zero, paired | Pairing with a code, scanning, reconnecting, discovery, reads, subscribing, and a two-way stream over writes without response and indications |
 | Linux 7.3 arm64, BlueZ 5.82 | Nix Spectro L, not paired | Scanning, reconnecting, discovery, reads, and subscribing, without receiving a notification |
+| Linux x86-64 virtual machine, BlueZ 5.82 and 5.88 | Virtual, not paired | Scanning, reconnecting, reads, writes, notifications, indications, and turning Bluetooth off |
 
 ## Development
 
@@ -128,6 +130,8 @@ needs no Bluetooth hardware. It runs on Linux and macOS, and needs QEMU for x86-
 go install samuelks.com/qemu-test@v0.1.0
 scripts/qemu-test.sh
 ```
+
+BlueZ comes from Debian 13 (trixie). `SUITE=forky scripts/qemu-test.sh` uses the newer one in Debian testing.
 
 The hardware tests need a device, chosen by part of its name. They read and subscribe, but don't write:
 

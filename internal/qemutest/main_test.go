@@ -35,9 +35,11 @@ func TestMain(m *testing.M) {
 	if os.Getpid() == 1 || os.Getuid() != 0 {
 		fatal("start", "run this with scripts/qemu-test.sh")
 	}
-	if _, err := os.Stat("/usr/libexec/bluetooth/bluetoothd"); err != nil {
+	version, err := exec.Command("/usr/libexec/bluetooth/bluetoothd", "--version").Output()
+	if err != nil {
 		fatal("find BlueZ (run this with scripts/qemu-test.sh)", err)
 	}
+	fmt.Printf("BlueZ %s", version)
 	stop := setUp()
 	code := m.Run()
 	stop()

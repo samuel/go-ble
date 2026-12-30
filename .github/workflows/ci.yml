@@ -58,6 +58,11 @@ jobs:
           GOOS=linux govulncheck ./...
 
   bluez:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Debian releases that BlueZ comes from: stable and testing.
+        suite: [trixie, forky]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,6 +80,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86
       - name: Install qemu-test
-        run: go install samuelks.com/qemu-test@v0.0.1
+        run: go install samuelks.com/qemu-test@v0.1.0
       - name: Test with BlueZ in a virtual machine
-        run: scripts/qemu-test.sh -kvm on
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: scripts/qemu-test.sh -kvm on -- -v

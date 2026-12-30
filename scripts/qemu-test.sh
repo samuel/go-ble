@@ -2,24 +2,28 @@
 #
 # qemu-test.sh — run the tests in internal/qemutest with BlueZ in a virtual machine.
 #
-# The first run makes .qemu/root.tgz, a root image with the Debian packages in scripts/bluez.json. Delete
-# it to get newer versions. The VM is x86-64, because only that Debian kernel has virtual Bluetooth
-# controllers. Needs qemu-system-x86_64 and qemu-test v0.1.0 or later.
+# The first run makes .qemu/SUITE.tgz, a root image with the Debian packages in scripts/bluez.json. Delete
+# it to get newer versions. SUITE is the Debian release that BlueZ comes from, trixie by default. The VM is
+# x86-64, because only that Debian kernel has virtual Bluetooth controllers. Needs qemu-system-x86_64 and
+# qemu-test v0.1.0 or later.
 #
 # Usage:
 #   scripts/qemu-test.sh [qemu-test VM flags...] [-- go test flags...]
 #   scripts/qemu-test.sh -mem 2G -- -run TestNotify -v
+#   SUITE=forky scripts/qemu-test.sh
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-readonly CONFIG=scripts/bluez.json IMAGE=.qemu/root.tgz
+readonly SUITE=${SUITE:-trixie} CONFIG=scripts/bluez.json
+readonly IMAGE=.qemu/$SUITE.tgz
 modules=(hci_vhci cmac ecb ecdh_generic algif_hash algif_skcipher uhid)
 
 if [[ ! -f "$IMAGE" || "$CONFIG" -nt "$IMAGE" ]]; then
 	mkdir -p .qemu
-	qemu-test bundle -config "$CONFIG" -o "$IMAGE" -refresh
+	sed "s/\"suite\": \"trixie\"/\"suite\": \"$SUITE\"/" "$CONFIG" >".qemu/$SUITE.json"
+	qemu-test bundle -config ".qemu/$SUITE.json" -o "$IMAGE" -refresh
 fi
 
 flags=(-cwd none -rootfs "$IMAGE")
