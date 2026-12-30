@@ -44,7 +44,7 @@ build() {
 	export GOOS=${1%/*} GOARCH=${1#*/}
 	mkdir -p "$tmp/$GOOS-$GOARCH"
 	# Building the test binaries catches tests that only compile on some targets.
-	if go build ./... && go vet ./... && go vet -tags blehw . && go test -c -o "$tmp/$GOOS-$GOARCH/" ./... >/dev/null; then
+	if go build ./... && go vet ./... && go vet -tags blehw . && go vet -tags qemu ./internal/qemutest && go test -c -o "$tmp/$GOOS-$GOARCH/" ./... >/dev/null; then
 		echo "== build $1 ok"
 	else
 		echo "== build $1 FAILED"
@@ -57,7 +57,7 @@ printf '%s\n' "${targets[@]}" | xargs -P 4 -I{} bash -c 'build {}'
 if [[ -z "${SKIP_LINT:-}" ]]; then
 	for goos in "${lint_goos[@]}"; do
 		echo "== golangci-lint $goos"
-		GOOS=$goos golangci-lint run --build-tags blehw ./...
+		GOOS=$goos golangci-lint run --build-tags blehw,qemu ./...
 	done
 fi
 

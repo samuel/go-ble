@@ -120,6 +120,15 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
 
 `scripts/check.sh` formats, tests, lints, and builds for every target.
 
+`scripts/qemu-test.sh` tests against BlueZ in a virtual machine with two virtual Bluetooth controllers, so it
+needs no Bluetooth hardware. It runs on Linux and macOS, and needs QEMU for x86-64 and
+[`qemu-test`](https://github.com/samuel/qemu-test):
+
+```sh
+go install samuelks.com/qemu-test@v0.0.1
+scripts/qemu-test.sh
+```
+
 The hardware tests need a device, chosen by part of its name. They read and subscribe, but don't write:
 
 ```sh
