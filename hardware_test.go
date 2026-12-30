@@ -47,7 +47,7 @@ func hardware(t *testing.T) (context.Context, *Adapter, DeviceID) {
 	if id.IsZero() {
 		t.Skip("BLE_TEST_DEVICE isn't set")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	t.Cleanup(cancel)
 	a, err := Open(ctx)
 	check(t, err)
@@ -98,8 +98,9 @@ func TestHardwareReconnect(t *testing.T) {
 		start := time.Now()
 		c, err := a.Connect(ctx, id)
 		check(t, err)
-		t.Logf("connected in %v, max write %d", time.Since(start).Round(time.Millisecond), c.MaxWriteWithoutResponse())
+		connected := time.Since(start)
 		readHardware(ctx, t, c)
+		t.Logf("connected in %v, max write %d", connected.Round(time.Millisecond), c.MaxWriteWithoutResponse())
 		check(t, c.Close())
 		if c.Err() != os.ErrClosed || c.MaxWriteWithoutResponse() <= 0 {
 			t.Fatalf("after Close: %v, max write %d", c.Err(), c.MaxWriteWithoutResponse())

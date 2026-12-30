@@ -3,13 +3,13 @@
 `samuelks.com/ble` is a Bluetooth Low Energy client library for Go. It scans for peripherals, connects
 to them, and uses their GATT services. It doesn't use cgo, so it builds with `CGO_ENABLED=0`.
 
-**Status:** in development. macOS works. On other platforms `Open` returns an error matching
+**Status:** in development. macOS and Linux work. On other platforms `Open` returns an error matching
 `errors.ErrUnsupported`. The API can change.
 
 | Platform | Status |
 | --- | --- |
 | macOS | Works, through CoreBluetooth |
-| Linux | Planned, through BlueZ |
+| Linux | Works, through BlueZ |
 | Others | Build, but `Open` returns an error |
 
 Acting as a peripheral, Bluetooth Classic, and L2CAP channels aren't supported.
@@ -87,12 +87,32 @@ characteristic can wait for them to type a pairing code, so allow a minute or mo
   return the notification's value, and the subscription doesn't get it. CoreBluetooth doesn't tell the two
   apart.
 
+## Linux
+
+- BlueZ (`bluetoothd`) must be running, and the user must be allowed to use it over the D-Bus system bus.
+  BlueZ 5.82 was tested. Before 5.62 it doesn't provide the packet size, so `MaxWriteWithoutResponse` stays 20.
+- `Open` returns `ErrPoweredOff` if Bluetooth is off or blocked. `rfkill unblock bluetooth` and
+  `bluetoothctl power on` turn it on.
+- To pair with a device that shows a code, set `Config.Passkey` to a function that asks the user for it.
+  While the adapter is open, it handles every pairing on the computer. Without it, the desktop asks the user.
+  If there is no desktop, such as over SSH, the device usually disconnects when it isn't paired yet.
+- `Conn.Close` disconnects the device even if another program is also using it, because BlueZ shares
+  connections and would otherwise keep this one after the program ends.
+- `MaxWriteWithoutResponse` is 20 until the first call that discovers services or characteristics.
+- `WriteWithoutResponse` returns once BlueZ queues the value. BlueZ doesn't limit the queue, so a program that
+  sends much data needs the device to say when it can take more.
+- Disconnecting, and canceling an attempt to connect, take about 2 seconds.
+- With a weak signal, connections drop easily, because Linux gives up after 0.42 seconds without an answer by
+  default. `ConnectionSupervisionTimeout` in `/etc/bluetooth/main.conf` can raise this.
+
 ## Tested with
 
 | System | Peripheral | What was tested |
 | --- | --- | --- |
 | macOS 27.3, arm64 | Flipper Zero, paired | Scanning, reconnecting, discovery, reads, subscribing, and a two-way stream over writes without response and indications |
 | macOS 27.3, arm64 | Nix Spectro L, not paired | Scanning, reconnecting, discovery, reads, and subscribing, without receiving a notification |
+| Linux 7.3 arm64, BlueZ 5.82 | Flipper Zero, paired | Pairing with a code, scanning, reconnecting, discovery, reads, subscribing, and a two-way stream over writes without response and indications |
+| Linux 7.3 arm64, BlueZ 5.82 | Nix Spectro L, not paired | Scanning, reconnecting, discovery, reads, and subscribing, without receiving a notification |
 
 ## Development
 

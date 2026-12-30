@@ -80,7 +80,7 @@ func parse(args []string, stderr io.Writer) (options, error) {
 func run(ctx context.Context, o options, w io.Writer) (err error) {
 	setup, cancel := context.WithTimeout(ctx, o.timeout)
 	defer cancel()
-	a, err := ble.Open(setup)
+	a, err := ble.Config{Passkey: cli.Passkey}.Open(setup)
 	if err != nil {
 		return err
 	}

@@ -168,7 +168,7 @@ func (c *Conn) Characteristic(ctx context.Context, service, characteristic UUID)
 }
 
 // MaxWriteWithoutResponse returns the longest value that WriteWithoutResponse accepts, which is also
-// what fits in one packet. It can grow shortly after connecting.
+// what fits in one packet. It can grow shortly after connecting, or once services are discovered.
 func (c *Conn) MaxWriteWithoutResponse() int { return c.b.MaxWriteWithoutResponse() }
 
 // Service is a group of characteristics on a device.

@@ -2,10 +2,12 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"strconv"
@@ -37,6 +39,36 @@ func message(err error) string {
 		return text + "\nTurn on Bluetooth and try again."
 	}
 	return text
+}
+
+// Passkey asks for the pairing code that a device shows. It is for ble.Config.
+func Passkey(ctx context.Context, id ble.DeviceID) (uint32, error) {
+	fmt.Fprintf(os.Stderr, "Pairing code shown on %s: ", id)
+	return readPasskey(ctx, os.Stdin)
+}
+
+// readPasskey reads a line with a code. If ctx ends first, the read is left waiting.
+func readPasskey(ctx context.Context, r io.Reader) (uint32, error) {
+	type result struct {
+		code uint32
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		line, err := bufio.NewReader(r).ReadString('\n')
+		if err != nil {
+			done <- result{0, err}
+			return
+		}
+		code, err := strconv.ParseUint(strings.TrimSpace(line), 10, 32)
+		done <- result{uint32(code), err}
+	}()
+	select {
+	case r := <-done:
+		return r.code, r.err
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
 }
 
 // UUID formats a UUID as briefly as ble.ParseUUID accepts.

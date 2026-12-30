@@ -56,13 +56,27 @@ type Adapter struct {
 	conns map[DeviceID]*Conn
 }
 
-// Open opens the default adapter. It waits until Bluetooth is ready, which includes the user
-// answering a permission prompt.
-func Open(ctx context.Context) (*Adapter, error) {
+// Config has options for opening an adapter. The zero value is ready to use.
+type Config struct {
+	// Passkey returns the code that a device shows for pairing, from 0 to 999999. It is called when the
+	// use of a protected characteristic starts pairing, and ctx ends if pairing does.
+	//
+	// It is only used on Linux, where it handles every pairing on the computer while the adapter is open.
+	// Without it, the desktop asks the user, and pairing fails if there is no desktop. macOS always asks
+	// the user itself.
+	Passkey func(ctx context.Context, id DeviceID) (uint32, error)
+}
+
+// Open opens the default adapter with the default options. It waits until Bluetooth is ready, which
+// includes the user answering a permission prompt.
+func Open(ctx context.Context) (*Adapter, error) { return Config{}.Open(ctx) }
+
+// Open opens the default adapter. See the function Open.
+func (cfg Config) Open(ctx context.Context) (*Adapter, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, opError("open", "", err)
 	}
-	b, err := openBackend(ctx)
+	b, err := openBackend(ctx, cfg)
 	if err != nil {
 		return nil, opError("open", "", err)
 	}

@@ -64,7 +64,7 @@ var centrals struct {
 	m map[objc.ID]*central
 }
 
-func openBackend(ctx context.Context) (adapterBackend, error) {
+func openBackend(ctx context.Context, _ Config) (adapterBackend, error) {
 	if err := load(); err != nil {
 		return nil, err
 	}
